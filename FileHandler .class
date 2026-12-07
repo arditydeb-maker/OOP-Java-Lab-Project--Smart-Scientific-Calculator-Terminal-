@@ -1,0 +1,145 @@
+// Source code is decompiled from a .class file using FernFlower decompiler (from Intellij IDEA).
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
+
+public class FileHandler {
+   private final Path dataDirectory = Paths.get("data");
+   private final Path usersFile;
+
+   public FileHandler() {
+      this.usersFile = this.dataDirectory.resolve("users.txt");
+
+      try {
+         Files.createDirectories(this.dataDirectory);
+         if (!Files.exists(this.usersFile, new LinkOption[0])) {
+            Files.createFile(this.usersFile);
+         }
+
+      } catch (IOException var2) {
+         throw new IllegalStateException("Could not create the data folder: " + var2.getMessage(), var2);
+      }
+   }
+
+   public synchronized List<User> loadUsers() {
+      ArrayList var1 = new ArrayList();
+
+      try {
+         for(String var3 : Files.readAllLines(this.usersFile, StandardCharsets.UTF_8)) {
+            if (!var3.trim().isEmpty()) {
+               String[] var4 = var3.split("\\|", -1);
+               if (var4.length == 4) {
+                  try {
+                     String var5 = decode(var4[0]);
+                     String var6 = decode(var4[1]);
+                     var1.add(new User(var5, var6, var4[2], var4[3]));
+                  } catch (IllegalArgumentException var7) {
+                  }
+               }
+            }
+         }
+
+         return var1;
+      } catch (IOException var8) {
+         throw new IllegalStateException("Could not read user data: " + var8.getMessage(), var8);
+      }
+   }
+
+   public synchronized void saveUsers(List<User> var1) {
+      ArrayList var2 = new ArrayList();
+
+      for(User var4 : var1) {
+         String var10001 = encode(var4.getEmail());
+         var2.add(var10001 + "|" + encode(var4.getPhone()) + "|" + var4.getSalt() + "|" + var4.getPasswordHash());
+      }
+
+      try {
+         Files.write(this.usersFile, var2, StandardCharsets.UTF_8);
+      } catch (IOException var5) {
+         throw new IllegalStateException("Could not save user data: " + var5.getMessage(), var5);
+      }
+   }
+
+   public synchronized void addHistory(String var1, String var2, String var3) {
+      Path var4 = this.historyPath(var1);
+      long var10000 = System.currentTimeMillis();
+      String var5 = var10000 + "|" + encode(var2) + "|" + encode(var3);
+
+      try {
+         Files.createDirectories(this.dataDirectory);
+         Files.write(var4, Collections.singletonList(var5), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+      } catch (IOException var7) {
+         throw new IllegalStateException("Could not save calculation history: " + var7.getMessage(), var7);
+      }
+   }
+
+   public synchronized List<HistoryEntry> loadHistory(String var1) {
+      Path var2 = this.historyPath(var1);
+      ArrayList var3 = new ArrayList();
+      if (!Files.exists(var2, new LinkOption[0])) {
+         return var3;
+      } else {
+         try {
+            for(String var5 : Files.readAllLines(var2, StandardCharsets.UTF_8)) {
+               String[] var6 = var5.split("\\|", -1);
+               if (var6.length == 3) {
+                  try {
+                     var3.add(new HistoryEntry(Long.parseLong(var6[0]), decode(var6[1]), decode(var6[2])));
+                  } catch (IllegalArgumentException var8) {
+                  }
+               }
+            }
+         } catch (IOException var9) {
+            throw new IllegalStateException("Could not read calculation history: " + var9.getMessage(), var9);
+         }
+
+         Collections.reverse(var3);
+         return var3;
+      }
+   }
+
+   public synchronized void clearHistory(String var1) {
+      try {
+         Files.deleteIfExists(this.historyPath(var1));
+      } catch (IOException var3) {
+         throw new IllegalStateException("Could not clear calculation history: " + var3.getMessage(), var3);
+      }
+   }
+
+   private Path historyPath(String var1) {
+      return this.dataDirectory.resolve("history_" + sha256(var1.toLowerCase()) + ".txt");
+   }
+
+   private static String sha256(String var0) {
+      try {
+         byte[] var1 = MessageDigest.getInstance("SHA-256").digest(var0.getBytes(StandardCharsets.UTF_8));
+         StringBuilder var2 = new StringBuilder();
+
+         for(byte var6 : var1) {
+            var2.append(String.format("%02x", var6 & 255));
+         }
+
+         return var2.toString();
+      } catch (NoSuchAlgorithmException var7) {
+         throw new IllegalStateException("SHA-256 is not available.", var7);
+      }
+   }
+
+   private static String encode(String var0) {
+      return Base64.getEncoder().encodeToString(var0.getBytes(StandardCharsets.UTF_8));
+   }
+
+   private static String decode(String var0) {
+      return new String(Base64.getDecoder().decode(var0), StandardCharsets.UTF_8);
+   }
+}
