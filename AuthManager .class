@@ -1,0 +1,126 @@
+// Source code is decompiled from a .class file using FernFlower decompiler (from Intellij IDEA).
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Pattern;
+
+public class AuthManager {
+   private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+   private static final Pattern PHONE_PATTERN = Pattern.compile("^\\+?[0-9]{10,15}$");
+   private final FileHandler fileHandler;
+
+   public AuthManager(FileHandler var1) {
+      this.fileHandler = var1;
+   }
+
+   public void register(String var1, String var2, char[] var3, char[] var4) {
+      var1 = clean(var1).toLowerCase();
+      var2 = clean(var2);
+      validateEmail(var1);
+      validatePhone(var2);
+      validatePassword(var3);
+      if (!Arrays.equals(var3, var4)) {
+         throw new IllegalArgumentException("The passwords do not match.");
+      } else {
+         List var5 = this.fileHandler.loadUsers();
+
+         for(User var7 : var5) {
+            if (var7.getEmail().equalsIgnoreCase(var1)) {
+               throw new IllegalArgumentException("An account with this email already exists.");
+            }
+
+            if (var7.getPhone().equals(var2)) {
+               throw new IllegalArgumentException("An account with this phone number already exists.");
+            }
+         }
+
+         String var10 = PasswordUtils.newSalt();
+         String var11 = PasswordUtils.hashPassword(var3, var10);
+         var5.add(new User(var1, var2, var10, var11));
+         this.fileHandler.saveUsers(var5);
+      }
+   }
+
+   public User login(String var1, char[] var2) {
+      var1 = clean(var1).toLowerCase();
+      if (!var1.isEmpty() && var2 != null && var2.length != 0) {
+         for(User var4 : this.fileHandler.loadUsers()) {
+            if (var4.getEmail().equalsIgnoreCase(var1) && PasswordUtils.verifyPassword(var2, var4.getSalt(), var4.getPasswordHash())) {
+               return var4;
+            }
+         }
+
+         throw new IllegalArgumentException("Incorrect email or password.");
+      } else {
+         throw new IllegalArgumentException("Enter your email and password.");
+      }
+   }
+
+   public void resetPassword(String var1, String var2, char[] var3, char[] var4) {
+      var1 = clean(var1).toLowerCase();
+      var2 = clean(var2);
+      validateEmail(var1);
+      validatePhone(var2);
+      validatePassword(var3);
+      if (!Arrays.equals(var3, var4)) {
+         throw new IllegalArgumentException("The new passwords do not match.");
+      } else {
+         List var5 = this.fileHandler.loadUsers();
+
+         for(int var6 = 0; var6 < var5.size(); ++var6) {
+            User var7 = (User)var5.get(var6);
+            if (var7.getEmail().equalsIgnoreCase(var1) && var7.getPhone().equals(var2)) {
+               String var8 = PasswordUtils.newSalt();
+               String var9 = PasswordUtils.hashPassword(var3, var8);
+               var5.set(var6, new User(var7.getEmail(), var7.getPhone(), var8, var9));
+               this.fileHandler.saveUsers(var5);
+               return;
+            }
+         }
+
+         throw new IllegalArgumentException("The email and phone number do not match an account.");
+      }
+   }
+
+   private static void validateEmail(String var0) {
+      if (!EMAIL_PATTERN.matcher(var0).matches()) {
+         throw new IllegalArgumentException("Enter a valid email address.");
+      }
+   }
+
+   private static void validatePhone(String var0) {
+      if (!PHONE_PATTERN.matcher(var0).matches()) {
+         throw new IllegalArgumentException("Enter a phone number with 10–15 digits (optional + at the start).");
+      }
+   }
+
+   private static void validatePassword(char[] var0) {
+      if (var0 != null && var0.length >= 8) {
+         boolean var1 = false;
+         boolean var2 = false;
+         boolean var3 = false;
+         boolean var4 = false;
+
+         for(char var8 : var0) {
+            if (Character.isUpperCase(var8)) {
+               var1 = true;
+            } else if (Character.isLowerCase(var8)) {
+               var2 = true;
+            } else if (Character.isDigit(var8)) {
+               var3 = true;
+            } else {
+               var4 = true;
+            }
+         }
+
+         if (!var1 || !var2 || !var3 || !var4) {
+            throw new IllegalArgumentException("Password needs an uppercase letter, lowercase letter, number and symbol.");
+         }
+      } else {
+         throw new IllegalArgumentException("Password must contain at least 8 characters.");
+      }
+   }
+
+   private static String clean(String var0) {
+      return var0 == null ? "" : var0.trim();
+   }
+}
