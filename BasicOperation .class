@@ -1,0 +1,37 @@
+// Source code is decompiled from a .class file using FernFlower decompiler (from Intellij IDEA).
+public class BasicOperation extends CalculatorOperation {
+   public BasicOperation(String var1) {
+      super(var1);
+   }
+
+   public double execute(double var1, double var3) {
+      switch (this.getOperationName()) {
+         case "+":
+            return var1 + var3;
+         case "-":
+         case "−":
+            return var1 - var3;
+         case "×":
+         case "*":
+            return var1 * var3;
+         case "÷":
+         case "/":
+            if (var3 == (double)0.0F) {
+               throw new ArithmeticException("Cannot divide by zero.");
+            }
+
+            return var1 / var3;
+         case "xʸ":
+         case "^":
+            return Math.pow(var1, var3);
+         case "mod":
+            if (var3 == (double)0.0F) {
+               throw new ArithmeticException("Modulus by zero is not allowed.");
+            }
+
+            return var1 % var3;
+         default:
+            throw new IllegalArgumentException("Unknown operation: " + this.getOperationName());
+      }
+   }
+}
