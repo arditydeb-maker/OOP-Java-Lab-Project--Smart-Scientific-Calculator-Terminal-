@@ -1,0 +1,18 @@
+// Source code is decompiled from a .class file using FernFlower decompiler (from Intellij IDEA).
+public abstract class CalculatorOperation {
+   private final String operationName;
+
+   protected CalculatorOperation(String var1) {
+      this.operationName = var1;
+   }
+
+   public String getOperationName() {
+      return this.operationName;
+   }
+
+   public abstract double execute(double var1, double var3);
+
+   public double execute(double var1) {
+      return this.execute(var1, (double)0.0F);
+   }
+}
