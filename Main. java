@@ -1,0 +1,275 @@
+import java.util.Arrays;
+import java.util.List;
+import java.util.Scanner;
+
+public class Main {
+    private static final Scanner input = new Scanner(System.in);
+
+    public static void main(String[] args) {
+        FileHandler fileHandler = new FileHandler();
+        AuthManager authManager = new AuthManager(fileHandler);
+
+        System.out.println("==============================================");
+        System.out.println("   SMART SCIENTIFIC CALCULATOR");
+        System.out.println("   Terminal Edition");
+        System.out.println("==============================================");
+
+        while (true) {
+            System.out.println("\n1. Login");
+            System.out.println("2. Register");
+            System.out.println("3. Forgot Password");
+            System.out.println("0. Exit");
+            int choice = readInt("Choose an option: ");
+
+            try {
+                switch (choice) {
+                    case 1:
+                        User user = login(authManager);
+                        if (user != null) calculatorMenu(user, fileHandler);
+                        break;
+                    case 2:
+                        register(authManager);
+                        break;
+                    case 3:
+                        resetPassword(authManager);
+                        break;
+                    case 0:
+                        System.out.println("Thank you for using Smart Scientific Calculator.");
+                        return;
+                    default:
+                        System.out.println("Invalid option. Please choose again.");
+                }
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                System.out.println("Error: " + ex.getMessage());
+            }
+        }
+    }
+
+    private static User login(AuthManager auth) {
+        System.out.println("\n--- LOGIN ---");
+        System.out.print("Email: ");
+        String email = input.nextLine().trim();
+        System.out.print("Password: ");
+        char[] password = input.nextLine().toCharArray();
+        try {
+            User user = auth.login(email, password);
+            System.out.println("Login successful. Welcome, " + user.getEmail() + "!");
+            return user;
+        } catch (IllegalArgumentException ex) {
+            System.out.println("Login failed: " + ex.getMessage());
+            return null;
+        } finally {
+            Arrays.fill(password, '\0');
+        }
+    }
+
+    private static void register(AuthManager auth) {
+        System.out.println("\n--- CREATE ACCOUNT ---");
+        System.out.print("Email: ");
+        String email = input.nextLine().trim();
+        System.out.print("Phone: ");
+        String phone = input.nextLine().trim();
+        System.out.print("Password (8+ chars, upper/lower/number/symbol): ");
+        char[] password = input.nextLine().toCharArray();
+        System.out.print("Confirm password: ");
+        char[] confirm = input.nextLine().toCharArray();
+        try {
+            auth.register(email, phone, password, confirm);
+            System.out.println("Account created successfully. You can now log in.");
+        } finally {
+            Arrays.fill(password, '\0');
+            Arrays.fill(confirm, '\0');
+        }
+    }
+
+    private static void resetPassword(AuthManager auth) {
+        System.out.println("\n--- FORGOT PASSWORD ---");
+        System.out.print("Registered email: ");
+        String email = input.nextLine().trim();
+        System.out.print("Registered phone: ");
+        String phone = input.nextLine().trim();
+        System.out.print("New password: ");
+        char[] password = input.nextLine().toCharArray();
+        System.out.print("Confirm new password: ");
+        char[] confirm = input.nextLine().toCharArray();
+        try {
+            auth.resetPassword(email, phone, password, confirm);
+            System.out.println("Password reset successfully.");
+        } finally {
+            Arrays.fill(password, '\0');
+            Arrays.fill(confirm, '\0');
+        }
+    }
+
+    private static void calculatorMenu(User user, FileHandler files) {
+        boolean degrees = true;
+        double memory = 0.0;
+        System.out.println("\nScientific calculator ready. Angle mode: DEG");
+
+        while (true) {
+            System.out.println("\n--------------- CALCULATOR ---------------");
+            System.out.println("1. Basic arithmetic (+, -, *, /, %, mod, power)");
+            System.out.println("2. Scientific function");
+            System.out.println("3. Change angle mode (DEG/RAD) [current: " + (degrees ? "DEG" : "RAD") + "]");
+            System.out.println("4. Memory (MC, MR, M+, M-)");
+            System.out.println("5. View calculation history");
+            System.out.println("6. Clear calculation history");
+            System.out.println("0. Logout");
+            int choice = readInt("Choose an option: ");
+
+            try {
+                switch (choice) {
+                    case 1:
+                        basicCalculation(user, files);
+                        break;
+                    case 2:
+                        memory = scientificCalculation(user, files, degrees, memory);
+                        break;
+                    case 3:
+                        degrees = !degrees;
+                        System.out.println("Angle mode changed to " + (degrees ? "DEG" : "RAD") + ".");
+                        break;
+                    case 4:
+                        memory = memoryMenu(memory);
+                        break;
+                    case 5:
+                        showHistory(user, files);
+                        break;
+                    case 6:
+                        files.clearHistory(user.getEmail());
+                        System.out.println("Calculation history cleared.");
+                        break;
+                    case 0:
+                        System.out.println("Logged out successfully.");
+                        return;
+                    default:
+                        System.out.println("Invalid option.");
+                }
+            } catch (ArithmeticException | IllegalArgumentException | IllegalStateException ex) {
+                System.out.println("Calculation error: " + ex.getMessage());
+            }
+        }
+    }
+
+    private static void basicCalculation(User user, FileHandler files) {
+        System.out.println("\nOperations: +  -  *  /  ^  mod  %");
+        System.out.print("Enter operation: ");
+        String op = input.nextLine().trim();
+        double first = readDouble("First number: ");
+        double second = readDouble("Second number: ");
+        double result;
+        if ("%".equals(op)) {
+            result = first * second / 100.0;
+        } else {
+            result = new BasicOperation(op).execute(first, second);
+        }
+        String expression = first + " " + op + " " + second;
+        showAndSave(user, files, expression, result);
+    }
+
+    private static double scientificCalculation(User user, FileHandler files, boolean degrees, double memory) {
+        System.out.println("\nFunctions: sqrt, square, cube, cbrt, reciprocal, sin, cos, tan,");
+        System.out.println("           asin, acos, atan, log, ln, factorial, abs, exp, 10pow, pi, e");
+        System.out.print("Function: ");
+        String function = input.nextLine().trim().toLowerCase();
+        if ("pi".equals(function)) {
+            showAndSave(user, files, "pi", Math.PI);
+            return memory;
+        }
+        if ("e".equals(function)) {
+            showAndSave(user, files, "e", Math.E);
+            return memory;
+        }
+        String operation;
+        switch (function) {
+            case "sqrt": operation = "√"; break;
+            case "square": operation = "squared"; break;
+            case "cube": operation = "cubed"; break;
+            case "cbrt": operation = "cbrt"; break;
+            case "reciprocal": operation = "reciprocal"; break;
+            case "sin": operation = "sin"; break;
+            case "cos": operation = "cos"; break;
+            case "tan": operation = "tan"; break;
+            case "asin": operation = "sinInverse"; break;
+            case "acos": operation = "cosInverse"; break;
+            case "atan": operation = "tanInverse"; break;
+            case "log": operation = "log"; break;
+            case "ln": operation = "ln"; break;
+            case "factorial": operation = "n!"; break;
+            case "abs": operation = "abs"; break;
+            case "exp": operation = "exp"; break;
+            case "10pow": operation = "tenPower"; break;
+            default:
+                System.out.println("Unknown function.");
+                return memory;
+        }
+        double value = readDouble("Enter number: ");
+        double result = new ScientificOperation(operation, degrees).execute(value);
+        showAndSave(user, files, function + "(" + value + ")", result);
+        return memory;
+    }
+
+    private static double memoryMenu(double memory) {
+        System.out.println("Memory value: " + memory);
+        System.out.println("1. M+ (add number)  2. M- (subtract number)  3. MR (show)  4. MC (clear)");
+        int choice = readInt("Choose: ");
+        switch (choice) {
+            case 1: memory += readDouble("Number to add: "); break;
+            case 2: memory -= readDouble("Number to subtract: "); break;
+            case 3: System.out.println("Memory = " + memory); break;
+            case 4: memory = 0.0; System.out.println("Memory cleared."); break;
+            default: System.out.println("Invalid memory option.");
+        }
+        return memory;
+    }
+
+    private static void showHistory(User user, FileHandler files) {
+        List<HistoryEntry> history = files.loadHistory(user.getEmail());
+        if (history.isEmpty()) {
+            System.out.println("No calculation history yet.");
+            return;
+        }
+        System.out.println("\n--- CALCULATION HISTORY ---");
+        for (HistoryEntry entry : history) {
+            System.out.println(entry.getExpression() + " = " + entry.getResult());
+        }
+    }
+
+    private static void showAndSave(User user, FileHandler files, String expression, double result) {
+        if (Double.isNaN(result) || Double.isInfinite(result)) {
+            throw new ArithmeticException("The result is not a finite number.");
+        }
+        String formatted = format(result);
+        System.out.println("Result: " + formatted);
+        files.addHistory(user.getEmail(), expression, formatted);
+    }
+
+    private static String format(double value) {
+        if (value == Math.rint(value) && Math.abs(value) < 1e15) {
+            return String.format("%.0f", value);
+        }
+        return String.format("%.12g", value);
+    }
+
+    private static int readInt(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                return Integer.parseInt(input.nextLine().trim());
+            } catch (NumberFormatException ex) {
+                System.out.println("Please enter a valid whole number.");
+            }
+        }
+    }
+
+    private static double readDouble(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                return Double.parseDouble(input.nextLine().trim());
+            } catch (NumberFormatException ex) {
+                System.out.println("Please enter a valid number.");
+            }
+        }
+    }
+}
