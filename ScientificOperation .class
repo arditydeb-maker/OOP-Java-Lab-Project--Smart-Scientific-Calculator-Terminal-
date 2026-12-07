@@ -1,0 +1,106 @@
+// Source code is decompiled from a .class file using FernFlower decompiler (from Intellij IDEA).
+public class ScientificOperation extends CalculatorOperation {
+   private final boolean degreesMode;
+
+   public ScientificOperation(String var1) {
+      this(var1, true);
+   }
+
+   public ScientificOperation(String var1, boolean var2) {
+      super(var1);
+      this.degreesMode = var2;
+   }
+
+   public double execute(double var1, double var3) {
+      switch (this.getOperationName()) {
+         case "√":
+            if (var1 < (double)0.0F) {
+               throw new ArithmeticException("Square root requires a non-negative number.");
+            }
+
+            return Math.sqrt(var1);
+         case "squared":
+            return var1 * var1;
+         case "cubed":
+            return var1 * var1 * var1;
+         case "cbrt":
+            return Math.cbrt(var1);
+         case "tenPower":
+            return Math.pow((double)10.0F, var1);
+         case "reciprocal":
+            if (var1 == (double)0.0F) {
+               throw new ArithmeticException("Cannot divide by zero.");
+            }
+
+            return (double)1.0F / var1;
+         case "percent":
+            return var1 / (double)100.0F;
+         case "sin":
+            return Math.sin(this.toAngle(var1));
+         case "cos":
+            return Math.cos(this.toAngle(var1));
+         case "tan":
+            if (Math.abs(Math.cos(this.toAngle(var1))) < 1.0E-12) {
+               throw new ArithmeticException("Tangent is undefined at this angle.");
+            }
+
+            return Math.tan(this.toAngle(var1));
+         case "sinInverse":
+            this.validateUnitInterval(var1, "sin⁻¹");
+            return this.fromAngle(Math.asin(var1));
+         case "cosInverse":
+            this.validateUnitInterval(var1, "cos⁻¹");
+            return this.fromAngle(Math.acos(var1));
+         case "tanInverse":
+            return this.fromAngle(Math.atan(var1));
+         case "log":
+            if (var1 <= (double)0.0F) {
+               throw new ArithmeticException("Log requires a positive number.");
+            }
+
+            return Math.log10(var1);
+         case "ln":
+            if (var1 <= (double)0.0F) {
+               throw new ArithmeticException("Natural log requires a positive number.");
+            }
+
+            return Math.log(var1);
+         case "n!":
+            return this.factorial(var1);
+         case "abs":
+            return Math.abs(var1);
+         case "exp":
+            return Math.exp(var1);
+         default:
+            throw new IllegalArgumentException("Unknown scientific function: " + this.getOperationName());
+      }
+   }
+
+   private double toAngle(double var1) {
+      return this.degreesMode ? Math.toRadians(var1) : var1;
+   }
+
+   private double fromAngle(double var1) {
+      return this.degreesMode ? Math.toDegrees(var1) : var1;
+   }
+
+   private void validateUnitInterval(double var1, String var3) {
+      if (var1 < (double)-1.0F || var1 > (double)1.0F) {
+         throw new ArithmeticException(var3 + " requires an input from -1 to 1.");
+      }
+   }
+
+   private double factorial(double var1) {
+      if (!(var1 < (double)0.0F) && var1 == Math.floor(var1) && !(var1 > (double)170.0F)) {
+         double var3 = (double)1.0F;
+
+         for(int var5 = 2; var5 <= (int)var1; ++var5) {
+            var3 *= (double)var5;
+         }
+
+         return var3;
+      } else {
+         throw new ArithmeticException("Factorial requires a whole number from 0 to 170.");
+      }
+   }
+}
