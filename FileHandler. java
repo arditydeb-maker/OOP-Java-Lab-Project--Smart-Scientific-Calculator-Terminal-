@@ -1,0 +1,123 @@
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
+
+public class FileHandler {
+    private final Path dataDirectory = Paths.get("data");
+    private final Path usersFile = dataDirectory.resolve("users.txt");
+
+    public FileHandler() {
+        try {
+            Files.createDirectories(dataDirectory);
+            if (!Files.exists(usersFile)) Files.createFile(usersFile);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not create the data folder: " + ex.getMessage(), ex);
+        }
+    }
+
+    public synchronized List<User> loadUsers() {
+        List<User> users = new ArrayList<>();
+        try {
+            for (String line : Files.readAllLines(usersFile, StandardCharsets.UTF_8)) {
+                if (line.trim().isEmpty()) continue;
+                String[] parts = line.split("\\|", -1);
+                if (parts.length != 4) continue;
+                try {
+                    String email = decode(parts[0]);
+                    String phone = decode(parts[1]);
+                    users.add(new User(email, phone, parts[2], parts[3]));
+                } catch (IllegalArgumentException ignored) {
+                    // Skip a damaged record instead of preventing the application from opening.
+                }
+            }
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not read user data: " + ex.getMessage(), ex);
+        }
+        return users;
+    }
+
+    public synchronized void saveUsers(List<User> users) {
+        List<String> lines = new ArrayList<>();
+        for (User user : users) {
+            lines.add(encode(user.getEmail()) + "|" + encode(user.getPhone()) + "|"
+                    + user.getSalt() + "|" + user.getPasswordHash());
+        }
+        try {
+            Files.write(usersFile, lines, StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not save user data: " + ex.getMessage(), ex);
+        }
+    }
+
+    public synchronized void addHistory(String email, String expression, String result) {
+        Path historyFile = historyPath(email);
+        String line = System.currentTimeMillis() + "|" + encode(expression) + "|" + encode(result);
+        try {
+            Files.createDirectories(dataDirectory);
+            Files.write(historyFile, Collections.singletonList(line), StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not save calculation history: " + ex.getMessage(), ex);
+        }
+    }
+
+    public synchronized List<HistoryEntry> loadHistory(String email) {
+        Path historyFile = historyPath(email);
+        List<HistoryEntry> entries = new ArrayList<>();
+        if (!Files.exists(historyFile)) return entries;
+        try {
+            for (String line : Files.readAllLines(historyFile, StandardCharsets.UTF_8)) {
+                String[] parts = line.split("\\|", -1);
+                if (parts.length != 3) continue;
+                try {
+                    entries.add(new HistoryEntry(Long.parseLong(parts[0]), decode(parts[1]), decode(parts[2])));
+                } catch (IllegalArgumentException ignored) {
+                    // Ignore a damaged history row.
+                }
+            }
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not read calculation history: " + ex.getMessage(), ex);
+        }
+        Collections.reverse(entries);
+        return entries;
+    }
+
+    public synchronized void clearHistory(String email) {
+        try {
+            Files.deleteIfExists(historyPath(email));
+        } catch (IOException ex) {
+            throw new IllegalStateException("Could not clear calculation history: " + ex.getMessage(), ex);
+        }
+    }
+
+    private Path historyPath(String email) {
+        return dataDirectory.resolve("history_" + sha256(email.toLowerCase()) + ".txt");
+    }
+
+    private static String sha256(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder builder = new StringBuilder();
+            for (byte b : digest) builder.append(String.format("%02x", b & 0xff));
+            return builder.toString();
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is not available.", ex);
+        }
+    }
+
+    private static String encode(String value) {
+        return Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String decode(String value) {
+        return new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
+    }
+}
