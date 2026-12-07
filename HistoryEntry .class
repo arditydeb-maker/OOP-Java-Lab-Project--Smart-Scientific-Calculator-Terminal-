@@ -1,0 +1,24 @@
+// Source code is decompiled from a .class file using FernFlower decompiler (from Intellij IDEA).
+public class HistoryEntry {
+   private final long timestamp;
+   private final String expression;
+   private final String result;
+
+   public HistoryEntry(long var1, String var3, String var4) {
+      this.timestamp = var1;
+      this.expression = var3;
+      this.result = var4;
+   }
+
+   public long getTimestamp() {
+      return this.timestamp;
+   }
+
+   public String getExpression() {
+      return this.expression;
+   }
+
+   public String getResult() {
+      return this.result;
+   }
+}
